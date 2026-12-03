@@ -1,4 +1,4 @@
-const CACHE = "registro-hit-v2";
+const CACHE = "registro-hit-v5";
 const FILES = [
   "./",
   "./index.html",
@@ -21,22 +21,51 @@ self.addEventListener("activate", e => {
   );
 });
 
-/* Cache-first: l'app deve aprirsi anche senza rete, in palestra o in cantina. */
+/* Una pagina è un documento HTML? Le navigazioni non sempre dichiarano il mode. */
+function isPage(req) {
+  return req.mode === "navigate" ||
+         (req.headers.get("accept") || "").indexOf("text/html") >= 0;
+}
+
 self.addEventListener("fetch", e => {
-  if (e.request.method !== "GET") return;
+  const req = e.request;
+  if (req.method !== "GET") return;
+
+  /* La PAGINA va presa dalla rete per prima: con cache-first un aggiornamento
+     arrivava sempre con un giro di ritardo, e se il service worker non cambiava
+     non arrivava mai. La cache resta come riserva per l'uso offline. */
+  if (isPage(req)) {
+    e.respondWith(
+      fetch(req)
+        .then(res => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then(c => {
+              c.put(req, copy);
+              c.put("./index.html", copy.clone());
+            });
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then(hit => hit || caches.match("./index.html")))
+    );
+    return;
+  }
+
+  /* Tutto il resto (icone, manifest) cambia di rado: cache-first, con
+     aggiornamento in background per la volta successiva. */
   e.respondWith(
-    caches.match(e.request).then(hit => {
+    caches.match(req).then(hit => {
       if (hit) {
-        // aggiorna in background per la volta successiva
-        fetch(e.request).then(res => {
-          if (res && res.ok) caches.open(CACHE).then(c => c.put(e.request, res.clone()));
+        fetch(req).then(res => {
+          if (res && res.ok) caches.open(CACHE).then(c => c.put(req, res.clone()));
         }).catch(() => {});
         return hit;
       }
-      return fetch(e.request).then(res => {
-        if (res && res.ok && e.request.url.startsWith(self.location.origin)) {
+      return fetch(req).then(res => {
+        if (res && res.ok && req.url.startsWith(self.location.origin)) {
           const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(e.request, copy));
+          caches.open(CACHE).then(c => c.put(req, copy));
         }
         return res;
       }).catch(() => caches.match("./index.html"));

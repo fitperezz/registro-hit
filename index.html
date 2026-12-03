@@ -115,6 +115,13 @@ table.hist td:first-child{text-align:left;color:var(--mid)}
 svg.chart{display:block;width:100%;height:auto}
 .empty{padding:20px 14px;text-align:center;color:var(--faint);font-size:13px;line-height:1.5}
 .hint{font-size:11px;color:var(--faint);line-height:1.5;padding:0 12px 12px}
+.ocrlist{padding:0 12px;border-top:1px solid var(--rule);margin-top:2px}
+.ocrrow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px solid #EDF0F2;font-size:12px}
+.ocrrow:last-child{border-bottom:0}
+.ocrrow span{color:var(--mid)}
+.ocrrow b{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.ocrrow b.miss{color:var(--amber);font-weight:600;font-family:var(--sans);font-size:11px}
+.warnbox{margin:10px 12px 2px;padding:9px 10px;border-radius:7px;background:var(--amber-bg);color:var(--amber);font-size:11px;line-height:1.5;font-weight:600}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(90px);background:var(--ink);color:#fff;padding:11px 16px;border-radius:8px;font-size:13px;font-weight:600;z-index:99;transition:transform .25s;box-shadow:0 6px 20px rgba(0,0,0,.2);max-width:90vw;text-align:center}
 .toast.on{transform:translateX(-50%) translateY(0)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -149,48 +156,78 @@ svg.chart{display:block;width:100%;height:auto}
 "use strict";
 const KEY="registro-hit-2026";
 const STEP=1;            // incremento carico, uguale per tutti: 1 kg
+const APPVER="2026-12-03";   // mostrata in Dati: dice a colpo d'occhio quale versione gira
 
+/* Full body a serie singola (nov 2026). Una serie allenante per esercizio, 10 esercizi,
+   X e Y alternate. A/B/C restano definite più sotto solo per rileggere lo storico. */
 const PLAN={
-A:{title:"Sessione A",sub:"Gambe + spinta/trazione verticale",ex:[
- {id:"sq",n:"Back Squat (bilanciere)",uni:0,reps:"6-10",load:50,js:null,
-  note:"Profondità piena, sotto il parallelo: fermarsi al parallelo è un altro esercizio. Talloni su due dischi se le caviglie limitano. Safety pins regolati all'altezza del fondo, sempre. Unica eccezione al cedimento: chiudi a RIR 1."},
- {id:"ohp",n:"Overhead DB Press 1-braccio",uni:1,reps:"6-10",load:18,js:"Jump set 1",
-  note:"Seduto sulla panca al massimo angolo, dentro il rack. Il manubrio parte basso, gomito sotto la linea della spalla a ogni ripetizione: partendo da metà strada perdi la parte utile."},
- {id:"lpd",n:"Lat Pulldown 1-braccio",uni:1,reps:"10-12",load:38,js:"Jump set 1",
+X:{title:"Seduta X",sub:"Full body · 10 esercizi, 1 serie",ex:[
+ {id:"sq",n:"Back Squat (bilanciere)",uni:0,reps:"6-10",load:60,rir:1,
+  note:"Profondità piena, sotto il parallelo. Safety pins all'altezza del fondo, sempre. Unica eccezione al cedimento: chiudi a RIR 1."},
+ {id:"idp",n:"Incline DB Press 1-braccio",uni:1,reps:"6-10",load:24,
+  note:"Panca 30-45°. Una serie sola: va a cedimento tecnico."},
+ {id:"lpd",n:"Lat Pulldown 1-braccio",uni:1,reps:"10-12",load:38,
   note:"In ginocchio sotto la colonna, presa neutra. Lascia salire la scapola per allungare del tutto il dorsale."},
- {id:"idp",n:"Incline DB Press 1-braccio",uni:1,reps:"6-10",load:26,js:"Jump set 2",
-  note:"Panca 30-45°. Seconda esposizione settimanale del petto, qui a valle del press verticale."},
- {id:"crd",n:"Cable Rear Delt Fly 1-braccio",uni:1,reps:"12-15",load:9,js:"Jump set 2",
-  note:"Cavo alto, braccio che attraversa il corpo in partenza: massimo allungamento del deltoide posteriore. Anche la PRIMA serie va a RIR 0-1."}]},
-B:{title:"Sessione B",sub:"Spinta/trazione orizzontale + braccia",ex:[
- {id:"fdp",n:"Flat DB Press 1-braccio",uni:1,reps:"6-10",load:26,js:"Jump set 1",
-  note:"Parti dal sinistro: detta lui le ripetizioni. Non tagliare il destro di più di 1-2 rip per pareggiare."},
- {id:"row",n:"Cable Row 1-braccio",uni:1,reps:"8-12",load:35,js:"Jump set 1",
+ {id:"bss",n:"Bulgarian Split Squat (DB)",uni:1,reps:"8-12",load:28,
+  note:"Seconda esposizione settimanale del quadricipite, a basso costo sistemico rispetto allo squat."},
+ {id:"ohp",n:"Overhead DB Press 1-braccio",uni:1,reps:"6-10",load:20,
+  note:"Seduto sulla panca al massimo angolo. Il manubrio parte basso, gomito sotto la linea della spalla."},
+ {id:"row",n:"Cable Row 1-braccio",uni:1,reps:"8-12",load:38,
   note:"Lascia protrarre la scapola a fine eccentrica. È lì che sta lo stimolo, non nella strizzata finale."},
- {id:"ode",n:"Overhead DB Extension 1-braccio",uni:1,reps:"8-12",load:9,js:"Jump set 2",
-  note:"Spalla flessa sopra la testa: unica posizione in cui il capo lungo del tricipite lavora in allungamento."},
- {id:"idc",n:"Incline DB Curl 1-braccio",uni:1,reps:"8-12",load:16,js:"Jump set 2",
-  note:"Panca 45-60°, braccio che pende dietro la linea del corpo. Capo lungo del bicipite in allungamento."},
- {id:"dlr",n:"DB Lateral Raise 1-braccio",uni:1,reps:"12-15",load:8,js:null,
-  note:"Leaning, agganciato al rack con la mano libera. Senza inclinazione del busto non c'è tensione in allungamento."}]},
-C:{title:"Sessione C",sub:"Richiamo + braccia stretch focus",ex:[
- {id:"pul",n:"DB Pullover",uni:0,reps:"8-12",load:20,js:"Jump set 1",
-  note:"Unico bilaterale della scheda: è dorso, fuori dal vincolo unilaterale. Massimo allungamento del gran dorsale in home gym."},
- {id:"idp",n:"Incline DB Press 1-braccio",uni:1,reps:"6-10",load:24,js:"Jump set 1",
-  note:"Seconda esposizione settimanale del petto. Stesso carico della Sessione A."},
- {id:"oce",n:"Overhead Cable Extension 1-braccio",uni:1,reps:"8-12",load:9,js:"Jump set 2",
-  note:"Ai cavi la tensione resta anche nel punto di massimo allungamento, dove il manubrio la perde."},
- {id:"bay",n:"Bayesian Curl 1-braccio",uni:1,reps:"8-12",load:10,js:"Jump set 2",
-  note:"Cavo basso dietro le spalle. Unico curl che carica il capo lungo con la spalla in estensione."},
- {id:"clr",n:"Cable Lateral Raise 1-braccio",uni:1,reps:"10-15",load:5,js:"Jump set 3",
-  note:"Seconda esposizione settimanale del deltoide laterale."},
- {id:"cfp",n:"Cable Face Pull 1-braccio",uni:1,reps:"12-15",load:7,js:"Jump set 3",
-  note:"Cavo all'altezza del viso, rotazione esterna a fine concentrica."}]}};
+ {id:"idc",n:"Incline DB Curl 1-braccio",uni:1,reps:"8-12",load:16,
+  note:"Panca 45-60°, braccio dietro la linea del corpo, 2 sec di pausa in allungamento."},
+ {id:"oce",n:"Overhead Cable Extension 1-braccio",uni:1,reps:"8-12",load:7,
+  note:"2 sec di pausa in allungamento. Se si impunta, chiudi con parziali nella metà bassa invece di salire di carico."},
+ {id:"clr",n:"Cable Lateral Raise 1-braccio",uni:1,reps:"12-15",load:6,
+  note:"Leaning: busto inclinato, mano libera al rack. Resta leggero per natura: il carico non è l'obiettivo."},
+ {id:"crd",n:"Cable Rear Delt Fly 1-braccio",uni:1,reps:"12-15",load:10,
+  note:"Cavo alto, braccio che attraversa il corpo in partenza."}]},
+Y:{title:"Seduta Y",sub:"Full body · 10 esercizi, 1 serie",ex:[
+ {id:"sq",n:"Back Squat (bilanciere)",uni:0,reps:"6-10",load:60,rir:1,
+  note:"Profondità piena, sotto il parallelo. Safety pins all'altezza del fondo, sempre. RIR 1."},
+ {id:"fdp",n:"Flat DB Press 1-braccio",uni:1,reps:"6-10",load:27,
+  note:"Parti dal sinistro: detta lui le ripetizioni."},
+ {id:"row",n:"Cable Row 1-braccio",uni:1,reps:"8-12",load:38,
+  note:"Presa opposta a quella usata nella X."},
+ {id:"rdl",n:"Deficit DB RDL",uni:0,reps:"8-12",load:20,
+  note:"In piedi su un rialzo, manubri che scendono sotto il livello dei piedi. È l'unico lavoro diretto sui posteriori: squat e Bulgarian li coprono male."},
+ {id:"ohp",n:"Overhead DB Press 1-braccio",uni:1,reps:"6-10",load:20,
+  note:"Seconda esposizione settimanale della spinta verticale."},
+ {id:"pul",n:"DB Pullover",uni:0,reps:"8-12",load:17,
+  note:"Massimo allungamento del gran dorsale disponibile in home gym."},
+ {id:"bay",n:"Bayesian Curl 1-braccio",uni:1,reps:"8-12",load:11,
+  note:"Cavo basso dietro le spalle, 2 sec di pausa in allungamento. Unico curl che carica il capo lungo con la spalla in estensione."},
+ {id:"ode",n:"Overhead DB Extension 1-braccio",uni:1,reps:"8-12",load:10,
+  note:"Spalla flessa sopra la testa, 2 sec di pausa in allungamento."},
+ {id:"dlr",n:"DB Lateral Raise 1-braccio",uni:1,reps:"12-15",load:9,
+  note:"Leaning, agganciato al rack con la mano libera."},
+ {id:"cfp",n:"Cable Face Pull 1-braccio",uni:1,reps:"12-15",load:7,
+  note:"Cavo all'altezza del viso, rotazione esterna a fine concentrica."}]},
 
-/* Esercizi usciti dalla scheda: servono solo a rileggere le sedute già chiuse. */
-const LEGACY={
- bss:{id:"bss",n:"Bulgarian Split Squat (DB)",uni:1,reps:"8-12",load:16,js:null,note:"Fuori scheda da ottobre 2026, sostituito dal Back Squat."}
-};
+/* Schede storiche: non entrano nella rotazione, servono a rileggere le sedute chiuse. */
+A:{title:"Sessione A",sub:"Scheda storica · ago-ott 2026",ex:[
+ {id:"sq",n:"Back Squat (bilanciere)",uni:0,reps:"6-10",load:60,note:""},
+ {id:"bss",n:"Bulgarian Split Squat (DB)",uni:1,reps:"8-12",load:28,note:""},
+ {id:"ohp",n:"Overhead DB Press 1-braccio",uni:1,reps:"6-10",load:20,note:""},
+ {id:"lpd",n:"Lat Pulldown 1-braccio",uni:1,reps:"10-12",load:38,note:""},
+ {id:"idp",n:"Incline DB Press 1-braccio",uni:1,reps:"6-10",load:24,note:""},
+ {id:"clr",n:"Cable Lateral Raise 1-braccio",uni:1,reps:"12-15",load:6,note:""},
+ {id:"crd",n:"Cable Rear Delt Fly 1-braccio",uni:1,reps:"12-15",load:10,note:""}]},
+B:{title:"Sessione B",sub:"Scheda storica · ago-ott 2026",ex:[
+ {id:"fdp",n:"Flat DB Press 1-braccio",uni:1,reps:"6-10",load:27,note:""},
+ {id:"row",n:"Cable Row 1-braccio",uni:1,reps:"8-12",load:38,note:""},
+ {id:"ode",n:"Overhead DB Extension 1-braccio",uni:1,reps:"8-12",load:10,note:""},
+ {id:"idc",n:"Incline DB Curl 1-braccio",uni:1,reps:"8-12",load:17,note:""},
+ {id:"dlr",n:"DB Lateral Raise 1-braccio",uni:1,reps:"12-15",load:9,note:""}]},
+C:{title:"Sessione C",sub:"Scheda storica · ago-ott 2026",ex:[
+ {id:"pul",n:"DB Pullover",uni:0,reps:"8-12",load:17,note:""},
+ {id:"idp",n:"Incline DB Press 1-braccio",uni:1,reps:"6-10",load:24,note:""},
+ {id:"oce",n:"Overhead Cable Extension 1-braccio",uni:1,reps:"8-12",load:7,note:""},
+ {id:"bay",n:"Bayesian Curl 1-braccio",uni:1,reps:"8-12",load:11,note:""},
+ {id:"clr",n:"Cable Lateral Raise 1-braccio",uni:1,reps:"12-15",load:6,note:""},
+ {id:"cfp",n:"Cable Face Pull 1-braccio",uni:1,reps:"12-15",load:7,note:""}]}};
+
+const LEGACY={};
 function exDef(id){
   for(const t in PLAN){ const e=PLAN[t].ex.filter(x=>x.id===id)[0]; if(e) return e; }
   return LEGACY[id]||null;
@@ -207,7 +244,7 @@ const SEED=[
  {d:"2026-06-18",peso:80.50,gr:23.6,mm:58.40,ms:null,visc:7,bmr:1698,note:""},
  {d:"2026-08-11",peso:78.30,gr:22.6,mm:57.60,ms:39.15,visc:6,bmr:1679,note:"Minimo storico"}];
 
-function blank(){ return {cfg:{first:"A"}, log:{}, body:SEED.slice()}; }
+function blank(){ return {cfg:{first:"X"}, log:{}, body:SEED.slice()}; }
 let S=(function(){ try{const r=localStorage.getItem(KEY); return r?Object.assign(blank(),JSON.parse(r)):blank(); }catch(e){ return blank(); } })();
 let warned=false;
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){ if(!warned){warned=true;toast("Salvataggio non disponibile con questo metodo di apertura");} } }
@@ -218,7 +255,8 @@ function parse(s){const p=s.split("-").map(Number);return new Date(p[0],p[1]-1,p
 function today(){return iso(new Date());}
 function fmt(s){const d=parse(s);return d.getDate()+" "+MON[d.getMonth()];}
 function num(v){const n=parseFloat(v);return isFinite(n)?n:0;}
-const CYC=["A","B","C"];
+const CYC=["X","Y"];   /* solo queste ruotano; A/B/C restano leggibili nello storico */
+if(CYC.indexOf(S.cfg.first)<0) S.cfg.first=CYC[0];   /* backup con la vecchia rotazione */
 
 /* --- ROTAZIONE DINAMICA: avanza solo quando chiudi una seduta --- */
 function doneDates(){ return Object.keys(S.log).filter(d=>S.log[d].done).sort(); }
@@ -226,22 +264,44 @@ function nextType(before){
   const dd=doneDates().filter(d=>!before||d<before);
   if(!dd.length) return S.cfg.first;
   const last=S.log[dd[dd.length-1]].type;
-  return CYC[(CYC.indexOf(last)+1)%3];
+  /* indexOf -1 per una vecchia A/B/C: (−1+1)%n = 0, quindi si riparte dalla X */
+  return CYC[(CYC.indexOf(last)+1)%CYC.length];
 }
 
-function exTon(sets){let t=0;sets.forEach(s=>{t+=num(s.a)*num(s.ar)+num(s.b)*num(s.br);});return t;}
+function setTon(s){return num(s.a)*num(s.ar)+num(s.b)*num(s.br);}
+function exTon(sets){let t=0;sets.forEach(s=>{t+=setTon(s);});return t;}
+/* Per confrontare le sedute attraverso il passaggio da 2 serie a 1 usiamo la serie
+   migliore, non la somma: altrimenti ogni esercizio sembrerebbe crollato del 50%. */
+function bestSet(sets){let m=0;sets.forEach(s=>{const v=setTon(s);if(v>m)m=v;});return m;}
+/* Massimale stimato (Epley) sul lato registrato. Il tonnellaggio da solo penalizza
+   sempre chi sale di carico — ogni chilo costa più di una ripetizione — quindi una
+   progressione corretta sembrerebbe un calo. Questi due indici insieme non mentono. */
+function setE1(s){const w=num(s.a),r=num(s.ar);return (w>0&&r>0)?w*(1+r/30):0;}
+function bestE1(sets){let m=0;sets.forEach(s=>{const v=setE1(s);if(v>m)m=v;});return m;}
 function sesTon(d){const s=S.log[d];if(!s)return 0;let t=0;for(const k in s.ex)t+=exTon(s.ex[k]);return t;}
 function exHist(id,before){
   const out=[];
   doneDates().forEach(d=>{ if(before&&d>=before)return;
-    const s=S.log[d]; if(!s.ex[id])return; const t=exTon(s.ex[id]); if(t>0)out.push({d:d,t:t,sets:s.ex[id]}); });
+    const s=S.log[d]; if(!s.ex[id])return; const t=exTon(s.ex[id]);
+    if(t>0)out.push({d:d,t:t,b:bestSet(s.ex[id]),e:bestE1(s.ex[id]),sets:s.ex[id]}); });
   return out.reverse();
 }
+/* Una sola serie allenante. Da uno storico a due serie eredita la migliore. */
 function mkSets(ex,prev){
-  if(prev) return JSON.parse(JSON.stringify(prev));
+  if(prev&&prev.length){
+    /* Eredita la serie più tirata (RIR più basso), non quella col tonnellaggio più alto:
+       una prima serie leggera a RIR 3 era un avvicinamento, non la serie allenante. */
+    let best=prev[0];
+    prev.forEach(s=>{
+      const r=num(s.rir), rb=num(best.rir);
+      if(r<rb || (r===rb && setTon(s)>setTon(best))) best=s;
+    });
+    const c=JSON.parse(JSON.stringify(best));
+    c.rir=ex.rir===undefined?0:ex.rir;
+    return [c];
+  }
   const lo=parseInt(ex.reps.split("-")[0],10);
-  return [{a:ex.load,ar:lo,b:ex.uni?ex.load:"",br:ex.uni?lo:"",rir:1},
-          {a:ex.load,ar:lo,b:ex.uni?ex.load:"",br:ex.uni?lo:"",rir:0}];
+  return [{a:ex.load,ar:lo,b:ex.uni?ex.load:"",br:ex.uni?lo:"",rir:ex.rir===undefined?0:ex.rir}];
 }
 function build(type,date){
   const o={};
@@ -252,14 +312,18 @@ function build(type,date){
    Altrimenti si ricalcola: una seduta aperta non consuma la rotazione. */
 function typeOf(date){
   const s=S.log[date];
-  if(s&&(s.done||s.manual)) return s.type;
+  /* Una seduta APERTA con una lettera fuori dalla rotazione è un residuo di una
+     versione vecchia dell'app rimasta in cache: va ricalcolata, non rispettata. */
+  if(s&&(s.done||(s.manual&&CYC.indexOf(s.type)>=0))) return s.type;
   return nextType(date);
 }
 function ensure(date){
   const t=typeOf(date);
   let s=S.log[date];
   if(!s){ s=S.log[date]={type:t,done:false,touched:false,manual:false,ex:build(t,date),note:""}; }
-  else if(s.type!==t && !s.done && !s.manual){ s.type=t; s.ex=build(t,date); }
+  else if(s.type!==t && !s.done && (!s.manual || CYC.indexOf(s.type)<0)){
+    s.type=t; s.manual=false; s.ex=build(t,date);
+  }
   else if(!s.done && !s.touched && !sameEx(s,t)){ s.ex=build(t,date); }  /* scheda cambiata: riallinea una seduta aperta e mai toccata */
   return s;
 }
@@ -320,10 +384,10 @@ function renderSession(){
   const dd=doneDates(), prev=dd.filter(x=>x<SEL).pop();
   let h='<div class="card"><div class="sesshead">';
   h+='<div class="dateline"><input type="date" id="sdate" value="'+SEL+'">'+
-     '<div class="seg">'+CYC.map(t=>'<button data-t="'+t+'" class="'+(t===s.type?"on":"")+'">'+t+'</button>').join("")+'</div></div>';
+     '<div class="seg">'+CYC.concat(CYC.indexOf(s.type)<0?[s.type]:[]).map(t=>'<button data-t="'+t+'" class="'+(t===s.type?"on":"")+'">'+t+'</button>').join("")+'</div></div>';
   h+='<p class="stitle">'+plan.title+'</p><div class="ssub">'+DOW[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()]+' · '+plan.sub+'</div>';
   h+='<div class="rot">'+(s.done
-      ? 'Chiusa. La prossima sarà la <b>'+CYC[(CYC.indexOf(s.type)+1)%3]+'</b>, il giorno che ti alleni.'
+      ? 'Chiusa. La prossima sarà la <b>'+CYC[(CYC.indexOf(s.type)+1)%CYC.length]+'</b>, il giorno che ti alleni.'
       : (prev? 'Ultima chiusa: '+S.log[prev].type+' del '+fmt(prev)+'. Tocca la '+s.type+'.'
              : 'Prima seduta della rotazione.'))+'</div>';
   h+='<button class="donebtn'+(s.done?" on":"")+'" id="mkdone">'+(s.done?"Seduta chiusa ✓":"Chiudi seduta")+'</button></div>';
@@ -339,17 +403,25 @@ function renderSession(){
 
   list.forEach((ex,i)=>{
     const sets=s.ex[ex.id]||(s.ex[ex.id]=mkSets(ex,null));
-    const hist=exHist(ex.id,SEL), cur=exTon(sets);
-    const best=hist.length?Math.max.apply(null,hist.map(x=>x.t)):0;
+    /* Due indici sulla SERIE migliore: tonnellaggio (premia le ripetizioni in più) e
+       massimale stimato (premia il carico in più). Record se uno dei due supera il
+       massimo, stallo solo se sono fermi entrambi: così salire di carico al tetto del
+       range non viene più letto come un peggioramento. */
+    const hist=exHist(ex.id,SEL), cur=bestSet(sets), curE=bestE1(sets);
+    const best=hist.length?Math.max.apply(null,hist.map(x=>x.b)):0;
+    const bestE=hist.length?Math.max.apply(null,hist.map(x=>x.e||0)):0;
     let flag="";
-    if(s.done&&cur>0&&best>0&&cur>best) flag=' <span class="flag pr">Record</span>';
-    else if(hist.length>=3&&hist[0].t<=hist[1].t&&hist[1].t<=hist[2].t) flag=' <span class="flag st">Stallo</span>';
+    if(s.done&&((cur>0&&best>0&&cur>best)||(curE>0&&bestE>0&&curE>bestE+0.05)))
+      flag=' <span class="flag pr">Record</span>';
+    else if(hist.length>=3&&hist[0].b<=hist[1].b&&hist[1].b<=hist[2].b
+            &&(hist[0].e||0)<=(hist[1].e||0)&&(hist[1].e||0)<=(hist[2].e||0))
+      flag=' <span class="flag st">Stallo</span>';
     const showJs=ex.js&&(i===0||list[i-1].js!==ex.js);
     h+='<div class="ex'+(ex.js?" js":"")+'">';
     if(showJs)h+='<div class="jslbl">'+ex.js+'</div>';
     h+='<div class="exname">'+ex.n+flag+'</div><div class="exmeta">'+ex.reps+' rip · '+(ex.uni?"per lato, registri il sinistro":"bilaterale")+'</div>';
     sets.forEach((st,k)=>{
-      h+='<div class="setblk"><div class="setline"><span class="sn">Serie '+(k+1)+'</span><span class="sp"></span>'+
+      h+='<div class="setblk"><div class="setline"><span class="sn">'+(sets.length>1?"Serie "+(k+1):"Serie allenante")+'</span><span class="sp"></span>'+
          '<span class="rirw">RIR <select class="rirsel" data-e="'+ex.id+'" data-k="'+k+'" data-f="rir">'+
          [0,1,2,3].map(v=>'<option value="'+v+'"'+(Number(st.rir)===v?" selected":"")+'>'+v+'</option>').join("")+
          '</select></span><span class="tt">'+Math.round(num(st.a)*num(st.ar)+num(st.b)*num(st.br))+' kg</span></div>';
@@ -358,8 +430,10 @@ function renderSession(){
       h+='</div>';
     });
     if(hist.length){
-      const p=hist[0], dl=cur-p.t;
-      h+='<div class="last">Ultima ('+fmt(p.d)+'): '+Math.round(p.t)+' kg'+(cur>0?' · oggi '+Math.round(cur)+' kg ('+(dl>=0?"+":"")+Math.round(dl)+')':'')+'</div>';
+      const p=hist[0], dl=cur-p.b, dE=curE-(p.e||0);
+      h+='<div class="last">Ultima volta ('+fmt(p.d)+'): '+Math.round(p.b)+' kg · 1RM stim. '+Math.round(p.e||0)+
+         (cur>0?'<br>Oggi: '+Math.round(cur)+' kg ('+(dl>=0?"+":"")+Math.round(dl)+') · 1RM stim. '+
+          Math.round(curE)+' ('+(dE>=0?"+":"")+(Math.round(dE*10)/10)+')':'')+'</div>';
     }
     h+='<div class="note">'+ex.note+'</div></div>';
   });
@@ -390,7 +464,7 @@ function renderSession(){
   }));
   document.getElementById("mkdone").addEventListener("click",()=>{
     const c=S.log[SEL]; c.done=!c.done; save();
-    toast(c.done?"Seduta chiusa · prossima: "+CYC[(CYC.indexOf(c.type)+1)%3]:"Seduta riaperta");
+    toast(c.done?"Seduta chiusa · prossima: "+CYC[(CYC.indexOf(c.type)+1)%CYC.length]:"Seduta riaperta");
     renderStrip(); renderSession(); renderTicker();
   });
 }
@@ -415,16 +489,45 @@ function setF(el){
    Legge il testo copiato dallo screenshot (Live Text di iOS) e riconosce i campi.
    Ancorato alle etichette, non alla posizione: regge cambi di layout dell'app. */
 const MESI={gen:1,feb:2,mar:3,apr:4,mag:5,giu:6,lug:7,ago:8,set:9,ott:10,nov:11,dic:12};
-/* Scorre TUTTE le occorrenze dell'etichetta e tiene la prima che produce un numero:
-   l'intestazione ("Origine dati: Bilancia Grasso Corporeo") contiene le stesse
-   parole delle righe dati e altrimenti rubava il campo. */
-function grab(txt,label,re,skip){
+/* Tutte le etichette che RENPHO stampa. Servono a sapere dove FINISCE il valore di
+   un campo: la finestra di ricerca si chiude appena inizia un'altra etichetta, così
+   un campo non può più rubare il numero di quello dopo quando l'OCR cambia ordine. */
+const LBL=["peso corporeo senza grassi","percentuale di grasso corporeo","massa grassa corporea",
+"grasso sottocutaneo","grasso viscerale","percentuale muscolo-scheletrica","massa muscolare scheletrica",
+"percentuale muscolare","massa muscolare","muscolo scheletrico","percentuale ossea","massa ossea",
+"percentuale di acqua corporea","massa di acqua corporea","acqua corporea","percentuale proteica",
+"massa proteica","proteine","età metabolica","eta metabolica","grasso corporeo","origine dati",
+"dati dalla bilancia","bmr","bmi","peso"].sort((a,b)=>b.length-a.length);
+
+/* Dove inizia la prossima etichetta dopo la posizione p (esclusa quella corrente). */
+function nextLabel(low,p,cur){
+  let best=-1;
+  LBL.forEach(l=>{
+    if(l===cur||cur.indexOf(l)>=0) return;
+    const i=low.indexOf(l,p);
+    if(i>=0&&(best<0||i<best)) best=i;
+  });
+  return best;
+}
+
+/* Cerca il valore di UN campo: scorre le occorrenze dell'etichetta, limita la finestra
+   alla prossima etichetta, e accetta solo un numero dentro un intervallo plausibile.
+   Se non lo trova lascia il campo vuoto invece di inventarlo. */
+function grab(txt,label,re,lo,hi){
   const low=txt.toLowerCase(), lab=label.toLowerCase();
   let i=low.indexOf(lab);
   while(i>=0){
-    const m=txt.slice(i+lab.length, i+lab.length+90).match(re);
-    if(m) return parseFloat(m[skip||1].replace(",","."));
-    i=low.indexOf(lab, i+1);
+    const from=i+lab.length;
+    let to=nextLabel(low,from,lab);
+    if(to<0||to>from+160) to=from+160;
+    const w=txt.slice(from,to);
+    const rx=new RegExp(re.source,re.flags.indexOf("g")<0?re.flags+"g":re.flags);
+    let m;
+    while((m=rx.exec(w))!==null){
+      const v=parseFloat(m[1].replace(",","."));
+      if(isFinite(v)&&(lo===undefined||v>=lo)&&(hi===undefined||v<=hi)) return v;
+    }
+    i=low.indexOf(lab,i+1);
   }
   return null;
 }
@@ -438,22 +541,45 @@ function parseRenpho(txt){
   else{ m=t.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);
         if(m) out.d=m[3]+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[1]).padStart(2,"0"); }
 
-  /* peso: preferisce la riga "Peso", esclude "Peso corporeo senza grassi" */
-  const tp=t.replace(/Peso corporeo senza grassi/ig,"@@LBM@@");
-  out.peso = grab(tp,"Peso",/(\d{2,3}[.,]\d{1,2})\s*kg/i);
-  if(out.peso===null){ const g=tp.match(/(\d{2,3}[.,]\d{1,2})\s*\n?\s*kg/i); if(g) out.peso=parseFloat(g[1].replace(",",".")); }
-
-  out.gr   = grab(t,"Grasso Corporeo",/(\d{1,2}[.,]\d)\s*%/);
-  /* "Massa muscolare scheletrica" contiene "Massa muscolare": va mascherata. */
-  out.mm   = grab(t.replace(/Massa muscolare scheletrica/ig,"@@SMM@@"),"Massa muscolare",/(\d{2,3}[.,]\d{1,2})\s*kg/i);
+  const KG=/(\d{1,3}[.,]\d{1,2})\s*kg/i, PC=/(\d{1,2}[.,]\d)\s*%/;
+  out.peso = grab(t,"Peso",KG,30,250);
+  out.gr   = grab(t,"Percentuale di grasso corporeo",PC,3,60);
+  if(out.gr===null) out.gr = grab(t,"Grasso Corporeo",PC,3,60);
+  out.mm   = grab(t,"Massa muscolare",KG,15,120);
   /* RENPHO ha cambiato etichetta: "Muscolo scheletrico" nelle versioni vecchie,
      "Massa muscolare scheletrica" in quelle nuove. */
-  out.ms   = grab(t,"Muscolo scheletrico",/(\d{2,3}[.,]\d{1,2})\s*kg/i);
-  if(out.ms===null) out.ms = grab(t,"Massa muscolare scheletrica",/(\d{2,3}[.,]\d{1,2})\s*kg/i);
-  out.visc = grab(t,"Grasso viscerale",/(\d{1,2})(?!\s*[.,%])/);
-  out.bmr  = grab(t,"BMR",/(\d{3,4})\s*kcal/i);
-  if(out.bmr===null) out.bmr=grab(t,"BMR",/(\d{3,4})/);
-  return (out.peso||out.gr)?out:null;
+  out.ms   = grab(t,"Muscolo scheletrico",KG,10,90);
+  if(out.ms===null) out.ms = grab(t,"Massa muscolare scheletrica",KG,10,90);
+  out.visc = grab(t,"Grasso viscerale",/(\d{1,2})(?!\s*[.,%])/,1,30);
+  out.bmr  = grab(t,"BMR",/(\d{3,4})\s*kcal/i,700,4000);
+  if(out.bmr===null) out.bmr=grab(t,"BMR",/(\d{3,4})/,700,4000);
+  /* letta solo per il controllo incrociato, non viene salvata */
+  const mgLetta = grab(t,"Massa grassa corporea",KG,1,120);
+
+  /* Controlli di coerenza: meglio un campo vuoto che un numero plausibile ma falso. */
+  out.warn=[];
+  if(out.peso!==null&&out.gr!==null&&mgLetta!==null){
+    const calc=out.peso*out.gr/100;
+    if(Math.abs(calc-mgLetta)>0.4){
+      out.warn.push("peso e grasso % non tornano con la massa grassa dello screenshot: ricontrollali");
+    }
+  }
+  if(out.mm!==null&&out.peso!==null&&(out.mm>=out.peso||out.mm<out.peso*0.3)){
+    out.warn.push("massa muscolare incoerente col peso: scartata"); out.mm=null;
+  }
+  if(out.ms!==null&&out.mm!==null&&out.ms>=out.mm){
+    out.warn.push("muscolo scheletrico ≥ massa muscolare: scartato"); out.ms=null;
+  }
+  const letti=["peso","gr","mm","ms","visc","bmr"].filter(k=>out[k]!==null&&out[k]!==undefined).length;
+  if(letti===0){
+    /* Etichette presenti ma nessun valore accanto: l'OCR ha raggruppato prima tutte le
+       etichette e poi tutti i numeri. Indovinare qui significherebbe sbagliare. */
+    const low=t.toLowerCase(), trovate=LBL.filter(l=>low.indexOf(l)>=0).length;
+    if(trovate>=5) out.warn.push("Ho trovato le etichette ma non i valori accanto: il testo è arrivato con prima tutti i nomi e poi tutti i numeri. Riprova copiando una sezione alla volta, oppure scrivi i numeri a mano qui sotto.");
+    return out.warn.length?out:null;
+  }
+  if(letti<4) out.warn.push("Riconosciuti solo "+letti+" campi su 6: il testo copiato è incompleto. Completa a mano i campi vuoti.");
+  return out;
 }
 function renderBody(){
   const b=S.body.slice().sort((x,y)=>x.d<y.d?-1:1).reverse();
@@ -461,6 +587,7 @@ function renderBody(){
    '<div style="padding:12px 12px 0"><textarea id="ocr" placeholder="Incolla qui il testo copiato dallo screenshot" '+
    'style="width:100%;height:74px;border:1px solid var(--rule);border-radius:7px;padding:8px 9px;font:inherit;font-size:13px;resize:vertical;background:var(--panel);color:var(--ink)"></textarea></div>'+
    '<div class="btnrow" style="padding-top:9px"><button class="btn" id="doocr">Leggi e compila</button></div>'+
+   '<div id="ocrout"></div>'+
    '<div class="hint">Su iPhone: apri lo screenshot in Foto, tieni premuto sul testo, <b>Seleziona tutto</b> → <b>Copia</b>, poi incolla qui. I valori finiscono nel modulo sotto e li controlli prima di salvare.</div></div>';
   h+='<div class="card"><h3>Nuova pesata</h3><div class="grid2">'+
    fl("bd","Data","date",today())+fl("bp","Peso kg","number","")+fl("bg","Grasso %","number","")+
@@ -478,14 +605,31 @@ function renderBody(){
   document.getElementById("tab-corpo").innerHTML=h;
   document.getElementById("addbody").addEventListener("click",addBody);
   document.getElementById("doocr").addEventListener("click",()=>{
+    const out=document.getElementById("ocrout");
     const r=parseRenpho(document.getElementById("ocr").value);
-    if(!r){ toast("Non ho riconosciuto i campi: controlla di aver copiato tutto"); return; }
+    if(!r){
+      out.innerHTML='<div class="warnbox">Non ho riconosciuto nessun campo. Assicurati di aver copiato tutta la schermata con <b>Seleziona tutto</b>, non solo una parte.</div>';
+      toast("Niente riconosciuto"); return;
+    }
     const set=(id,v)=>{ if(v!==null&&v!==undefined&&!isNaN(v)) document.getElementById(id).value=v; };
     if(r.d) document.getElementById("bd").value=r.d;
     set("bp",r.peso); set("bg",r.gr); set("bm",r.mm); set("bs",r.ms); set("bv",r.visc); set("bb",r.bmr);
-    const got=[["peso",r.peso],["grasso",r.gr],["massa musc.",r.mm],["scheletrico",r.ms],["viscerale",r.visc],["BMR",r.bmr]]
-      .filter(x=>x[1]!==null&&x[1]!==undefined).length;
-    toast(got+" campi letti · controlla e salva");
+    /* Riepilogo esplicito: i campi non riconosciuti restano vuoti e si vedono. */
+    const campi=[["Data",r.d||null,""],["Peso",r.peso,"kg"],["Grasso",r.gr,"%"],
+      ["Massa muscolare",r.mm,"kg"],["Muscolo scheletrico",r.ms,"kg"],
+      ["Viscerale",r.visc,""],["BMR",r.bmr,"kcal"]];
+    let h='<div class="ocrlist">';
+    campi.forEach(c=>{
+      const ok=c[1]!==null&&c[1]!==undefined;
+      h+='<div class="ocrrow"><span>'+c[0]+'</span><b class="'+(ok?"":"miss")+'">'+
+         (ok?c[1]+(c[2]?" "+c[2]:""):"non letto")+'</b></div>';
+    });
+    h+='</div>';
+    if(r.warn&&r.warn.length) h+='<div class="warnbox">'+r.warn.join("<br>")+'</div>';
+    h+='<div class="hint" style="padding:8px 0 0">Confronta con lo screenshot prima di salvare.</div>';
+    out.innerHTML=h;
+    const got=campi.filter(c=>c[1]!==null&&c[1]!==undefined).length;
+    toast(got+" campi su 7 · controlla e salva");
     document.getElementById("ocr").value="";
   });
   document.querySelectorAll("#tab-corpo .del").forEach(x=>x.addEventListener("click",e=>{
@@ -556,11 +700,13 @@ function renderData(){
    '<div class="fld"><label>Prima sessione</label><select id="cfirst">'+CYC.map(t=>'<option'+(S.cfg.first===t?" selected":"")+'>'+t+'</option>').join("")+'</select></div>'+
    '<div class="fld"><label>Prossima sarà</label><input value="'+nextType()+'" readonly></div></div>'+
    '<div class="btnrow"><button class="btn ghost" id="savecfg">Aggiorna</button></div>'+
-   '<div class="hint">Non ci sono giorni fissi: la rotazione avanza di una lettera ogni volta che chiudi una seduta. Se salti giorni non succede nulla, riprendi da dove eri.</div></div>';
+   '<div class="hint">Non ci sono giorni fissi: X e Y si alternano a ogni seduta chiusa. Entrambe sono full body, quindi una seduta saltata non lascia scoperto nessun distretto. Obiettivo 3 a settimana — è il volume settimanale che conta, e lo muovi solo con le sedute.</div></div>';
   h+='<div class="card"><h3>Totali</h3><div class="grid2" style="padding-bottom:4px">'+
    '<div><div style="font-family:var(--mono);font-size:23px;font-weight:600">'+n+'</div><div style="font-size:8px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)">sedute chiuse</div></div>'+
    '<div><div style="font-family:var(--mono);font-size:23px;font-weight:600">'+(Math.round(tot/100)/10)+' t</div><div style="font-size:8px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)">tonnellaggio</div></div></div>'+
    '<div class="btnrow"><button class="btn warn" id="reset">Cancella tutto</button></div></div>';
+  h+='<div class="hint" style="text-align:center;padding:2px 0 0">Versione '+APPVER+' · rotazione '+CYC.join("/")+
+     '<br>Se qui leggi una data più vecchia dopo un aggiornamento, il telefono sta servendo una copia in cache.</div>';
   document.getElementById("tab-dati").innerHTML=h;
   document.getElementById("exp").addEventListener("click",()=>{
     const a=document.createElement("a");
